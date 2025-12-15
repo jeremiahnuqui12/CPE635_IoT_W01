@@ -5,34 +5,45 @@ const app = express();
 
 app.use(express.json());
 
-// Health endpoint
 app.get('/health', async (_req, res) => {
   try {
-    await pool.query('SELECT 1');
-    res.json({ ok: true, db: 'up' });
-  } catch (e) {
-    res.status(500).json({ ok: false, error: e.message });
+    await pool.query("SELECT 1");
+    res.json({ ok: true, database: "connected" });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
   }
 });
 
-// IoT Temperature ingestion endpoint
+// POST temperature reading
 app.post('/sensor/temperature', async (req, res) => {
   const { sourceDevice, tempValue } = req.body;
 
   if (!sourceDevice || !tempValue) {
-    return res.status(400).json({ error: 'Missing fields' });
+    return res.status(400).json({ error: "Missing sourceDevice or tempValue" });
   }
 
   try {
     await pool.query(
-      'INSERT INTO temperature_readings (sourceDevice, tempValue) VALUES (?, ?)',
+      "INSERT INTO temperature_readings (sourceDevice, tempValue) VALUES (?, ?)",
       [sourceDevice, tempValue]
     );
-    res.json({ ok: true, message: 'Temperature recorded' });
-  } catch (e) {
-    res.status(500).json({ error: e.message });
+    res.json({ ok: true, message: "Temperature recorded" });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET all temperature readings
+app.get('/sensor/temperature', async (req, res) => {
+  try {
+    const [rows] = await pool.query("SELECT * FROM temperature_readings ORDER BY id DESC");
+    res.json({ ok: true, data: rows });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
   }
 });
 
 const port = Number(process.env.PORT || 3000);
-app.listen(port, () => console.log('IoT server listening on :' + port));
+app.listen(port, () => {
+  console.log("IoT Server running on port " + port);
+});
